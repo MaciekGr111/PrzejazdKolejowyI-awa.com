@@ -1,0 +1,69 @@
+// ===================== Firebase =====================
+const firebaseConfig = {
+  apiKey: "TWOJE_API_KEY",
+  authDomain: "TWOJA_DOMENA.firebaseapp.com",
+  databaseURL: "https://TWOJA_DOMENA.firebaseio.com",
+  projectId: "TWOJE_ID",
+  storageBucket: "TWOJA_DOMENA.appspot.com",
+  messagingSenderId: "TWOJE_ID",
+  appId: "TWOJE_APP_ID"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ===================== Elementy =====================
+const openVotesEl = document.getElementById('open-votes');
+const closedVotesEl = document.getElementById('closed-votes');
+const statusEl = document.getElementById('status');
+const lastUpdateEl = document.getElementById('last-update');
+
+const openVoteBtn = document.getElementById('vote-open');
+const closedVoteBtn = document.getElementById('vote-closed');
+
+// ===================== Funkcja głosowania =====================
+function vote(type) {
+    const voteRef = db.ref('votes/' + type);
+    voteRef.transaction(current => (current || 0) + 1, (error, committed, snapshot) => {
+        if (error) console.error(error);
+        else if (committed) updateStatus();
+    });
+}
+
+// Obsługa przycisków
+openVoteBtn.addEventListener('click', () => vote('open'));
+closedVoteBtn.addEventListener('click', () => vote('closed'));
+
+// ===================== Live updates =====================
+const votesRef = db.ref('votes');
+votesRef.on('value', (snapshot) => {
+    const data = snapshot.val() || { open: 0, closed: 0 };
+    openVotesEl.textContent = data.open;
+    closedVotesEl.textContent = data.closed;
+    updateStatus(data);
+});
+
+// ===================== Aktualizacja statusu =====================
+function updateStatus(data = null) {
+    if (!data) data = { open: 0, closed: 0 };
+    if (data.open > data.closed) {
+        statusEl.textContent = 'OTWARTY 🟢';
+        statusEl.classList.add('bg-green-100', 'text-green-800');
+        statusEl.classList.remove('bg-red-100', 'text-red-800');
+    } else if (data.closed > data.open) {
+        statusEl.textContent = 'ZAMKNIĘTY 🔴';
+        statusEl.classList.add('bg-red-100', 'text-red-800');
+        statusEl.classList.remove('bg-green-100', 'text-green-800');
+    } else {
+        statusEl.textContent = 'BRAK DOMINACJI ⚪';
+        statusEl.classList.remove('bg-green-100', 'bg-red-100', 'text-red-800', 'text-green-800');
+    }
+    lastUpdateEl.textContent = `Ostatnia aktualizacja: ${new Date().toLocaleTimeString()}`;
+}
+
+// ===================== Mapka =====================
+const map = L.map('map').setView([53.595, 19.403], 15); // współrzędne Iławy
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+L.marker([53.595, 19.403]).addTo(map)
+    .bindPopup('Przejazd kolejowy w Iławie')
+    .openPopup();
